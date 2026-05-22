@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UV Color Key Lab</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">UV Color Key Lab</p>
+          <h1 id="appTitle">6x6 九色物理密钥识别原型</h1>
+        </div>
+        <div class="status-pill" id="matchStatus">等待比对</div>
+      </header>
+
+      <section class="story-panel" aria-label="系统展示台">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Demonstration</p>
+            <h2>条件可见密钥展示台</h2>
+          </div>
+          <div class="metric" id="defenseStatus">密钥有效</div>
+        </div>
+        <div class="state-triptych">
+          <div class="state-card">
+            <div class="state-heading">
+              <span>常光观察</span>
+              <strong>0 bit 可读</strong>
+            </div>
+            <div class="grid showcase-grid ambient-grid" id="ambientGrid" aria-label="常光不可见矩阵"></div>
+            <p>材料在普通光下保持无色，外观不直接暴露密钥。</p>
+          </div>
+          <div class="state-card">
+            <div class="state-heading">
+              <span>攻击者泄露图</span>
+              <strong id="leakStateBits">-</strong>
+            </div>
+            <div class="grid showcase-grid" id="leakStateGrid" aria-label="黑白泄露矩阵"></div>
+            <p>错误读取或低保真拍摄只得到深/浅分组，仍缺少完整九色信息。</p>
+          </div>
+          <div class="state-card">
+            <div class="state-heading">
+              <span>正确 UV 解锁</span>
+              <strong id="uvStateBits">114.1 bit</strong>
+            </div>
+            <div class="grid showcase-grid" id="uvStateGrid" aria-label="正确 UV 显色矩阵"></div>
+            <p>合法用户用正确光学条件读取九色矩阵，并提交整体指纹验证。</p>
+          </div>
+        </div>
+
+        <div class="timeline-defense">
+          <div class="timeline-card">
+            <p class="eyebrow">Legitimate User</p>
+            <h3>合法用户路径</h3>
+            <div class="timeline-steps">
+              <span>UV 激发</span>
+              <span>九色识别</span>
+              <span>指纹验证</span>
+              <span>秒级解锁</span>
+            </div>
+          </div>
+          <div class="timeline-card danger-path">
+            <p class="eyebrow">Attacker</p>
+            <h3>攻击者路径</h3>
+            <div class="timeline-steps">
+              <span>获得黑白影子</span>
+              <span>随机完整提交</span>
+              <span>失败计时</span>
+              <span>报警换钥</span>
+            </div>
+          </div>
+          <div class="defense-card">
+            <div class="defense-controls">
+              <label class="field">
+                <span>报警窗口，小时</span>
+                <input id="alarmHours" type="number" min="0.1" step="0.5" value="24" />
+              </label>
+              <div class="stats compact-stats">
+                <div><span>攻击已持续</span><strong id="attackElapsed">0 秒</strong></div>
+                <div><span>重写次数</span><strong id="rotationCount">0</strong></div>
+              </div>
+              <button id="simulateDayAttack" class="primary" type="button">模拟攻击 1 天</button>
+              <button id="rotateSolventKey" type="button">溶剂重写密钥</button>
+              <button id="resetDefense" type="button">重置防御状态</button>
+            </div>
+            <div>
+              <p class="eyebrow">Solvent Re-Keying</p>
+              <h3>溶剂触发新密钥</h3>
+              <p class="defense-copy">报警后不继续消耗旧密钥：材料经溶剂处理进入新的显色状态，系统同步保存新指纹，旧黑白泄露图和旧随机尝试全部失效。</p>
+              <div class="solvent-map" id="solventMap" aria-label="溶剂颜色迁移示意"></div>
+            </div>
+          </div>
+
+          <div class="dual-auth-card">
+            <div>
+              <p class="eyebrow">Two-State Authentication</p>
+              <h3>双态认证：State A + State B</h3>
+              <p class="defense-copy">第一次读取初始 UV 密钥，第二次读取溶剂切换后的密钥；两次整体指纹都通过才解锁。</p>
+              <div class="dual-steps">
+                <button id="verifyStateA" type="button">验证 State A</button>
+                <button id="verifyStateB" type="button" disabled>验证 State B</button>
+                <button id="resetDualAuth" type="button">重置双态流程</button>
+                <button id="regenerateStateB" type="button">重生成 State B</button>
+              </div>
+            </div>
+            <div class="dual-state-preview">
+              <div>
+                <div class="state-heading">
+                  <span>State A</span>
+                  <strong id="stateAStatus">等待验证</strong>
+                </div>
+                <div class="grid showcase-grid" id="stateAGrid" aria-label="State A 矩阵"></div>
+              </div>
+              <div>
+                <div class="state-heading">
+                  <span>State B</span>
+                  <strong id="stateBStatus">等待验证</strong>
+                </div>
+                <div class="grid showcase-grid" id="stateBGrid" aria-label="State B 矩阵"></div>
+              </div>
+            </div>
+            <div class="comparison-grid">
+              <div><span>单态安全性</span><strong id="singleAuthEntropy">114.1 bit</strong></div>
+              <div><span>双态安全性</span><strong id="dualAuthEntropy">228.2 bit</strong></div>
+              <div><span>同等安全单态面积</span><strong id="equivSingleArea">72 格</strong></div>
+              <div><span>后端 hash 存储</span><strong id="hashStorageCompare">32B / 64B</strong></div>
+            </div>
+            <p class="figure-caption" id="dualAuthNote">双态不是节省后端 hash 空间，而是在同一物理阵列面积上获得接近两倍的独立认证熵；若用单态达到同等熵，需要约两倍格子面积。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="workspace">
+        <aside class="control-panel" aria-label="控制台">
+          <label class="field">
+            <span>解锁页面</span>
+            <input id="unlockUrl" type="url" value="https://example.com" />
+          </label>
+
+          <div class="segmented" role="tablist" aria-label="视图模式">
+            <button class="active" data-view-mode="color" type="button">彩色</button>
+            <button data-view-mode="bw" type="button">黑白</button>
+          </div>
+
+          <label class="field">
+            <span>黑白阈值 <strong id="bwThresholdLabel">142</strong></span>
+            <input id="bwThreshold" type="range" min="0" max="255" value="142" />
+          </label>
+
+          <div class="size-control">
+            <label class="field">
+              <span>行数</span>
+              <input id="rowCount" type="number" min="2" max="16" step="1" value="6" />
+            </label>
+            <label class="field">
+              <span>列数</span>
+              <input id="colCount" type="number" min="2" max="16" step="1" value="6" />
+            </label>
+          </div>
+          <button id="applyMatrixSize" type="button">应用矩阵尺寸</button>
+
+          <div class="actions">
+            <button id="generateTarget" type="button">生成目标密钥</button>
+            <button id="copyTargetToScan" type="button">复制到识别区</button>
+            <button id="compareNow" class="primary" type="button">比对并解锁</button>
+            <button id="openUrl" type="button" disabled>打开页面</button>
+          </div>
+
+          <label class="checkline">
+            <input id="autoOpen" type="checkbox" />
+            <span>匹配成功后自动跳转</span>
+          </label>
+
+          <div class="data-box">
+            <span>目标色码</span>
+            <code id="targetCode">-</code>
+          </div>
+          <div class="data-box">
+            <span>SHA-256 指纹</span>
+            <code id="targetHash">-</code>
+          </div>
+        </aside>
+
+        <section class="matrix-section" aria-label="矩阵工作区">
+          <div class="matrix-board">
+            <div class="board-heading">
+              <div>
+                <p class="eyebrow">Target</p>
+                <h2>目标矩阵</h2>
+              </div>
+              <div class="metric" id="entropyMetric">114.1 bit</div>
+            </div>
+            <div class="grid matrix-grid" id="targetGrid" aria-label="目标矩阵"></div>
+          </div>
+
+          <div class="matrix-board">
+            <div class="board-heading">
+              <div>
+                <p class="eyebrow">Detected</p>
+                <h2>识别矩阵</h2>
+              </div>
+              <div class="metric" id="matchMetric">0 / 36</div>
+            </div>
+            <div class="grid matrix-grid" id="scanGrid" aria-label="识别矩阵"></div>
+          </div>
+        </section>
+      </section>
+
+      <section class="paper-panel" aria-label="论文图模式">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Paper Figure</p>
+            <h2>随机解锁动态轨迹</h2>
+          </div>
+          <div class="metric" id="processStatus">等待生成</div>
+        </div>
+        <div class="paper-layout">
+          <div class="paper-figure">
+            <canvas id="processChart" width="1120" height="620" aria-label="随机解锁轨迹图"></canvas>
+          </div>
+          <div class="paper-controls">
+            <label class="field">
+              <span>随机轨迹数 <strong id="processTrialsLabel">28</strong></span>
+              <input id="processTrials" type="range" min="4" max="80" value="28" />
+            </label>
+            <label class="field">
+              <span>每条尝试次数 <strong id="processAttemptsLabel">600</strong></span>
+              <input id="processAttempts" type="range" min="60" max="2400" step="60" value="600" />
+            </label>
+            <div class="stats">
+              <div><span>动态尝试</span><strong id="processAttemptNow">0</strong></div>
+                <div><span>当前最好匹配</span><strong id="processBestNow">0 / 36</strong></div>
+              <div><span>估计耗时</span><strong id="processTimeNow">0 秒</strong></div>
+            </div>
+            <button id="redrawProcess" type="button">生成随机轨迹</button>
+            <button id="playProcess" class="primary" type="button">播放单次过程</button>
+            <button id="exportProcess" type="button">导出论文图 PNG</button>
+          </div>
+        </div>
+        <p class="figure-caption" id="processCaption">彩色轨迹表示完全未知九色密钥；黑色轨迹表示整张黑白图已泄露后，攻击者只在每格对应的深/浅颜色集合中随机尝试。</p>
+      </section>
+
+      <section class="tool-grid">
+        <section class="tool-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Palette</p>
+              <h2>九色化合物</h2>
+            </div>
+            <button id="resetPalette" type="button">恢复默认</button>
+          </div>
+          <div class="palette" id="palette"></div>
+        </section>
+
+        <section class="tool-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Capture</p>
+              <h2>图片与相机识别</h2>
+            </div>
+            <button id="clearScan" type="button">清空识别区</button>
+          </div>
+          <div class="capture-layout">
+            <div class="capture-frame">
+              <video id="cameraVideo" playsinline muted></video>
+              <canvas id="captureCanvas" width="720" height="720"></canvas>
+            </div>
+            <div class="capture-controls">
+              <input id="imageInput" type="file" accept="image/*" />
+              <button id="startCamera" type="button">启动相机</button>
+              <button id="snapCamera" type="button">拍照识别</button>
+              <button id="scanCanvas" type="button">识别画面</button>
+              <p id="scanQuality" class="small-note">未采样</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="tool-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Random</p>
+              <h2>随机验证模拟</h2>
+            </div>
+            <button id="resetSimulation" type="button">重置</button>
+          </div>
+          <div class="sim-layout">
+            <div class="grid mini-grid" id="simulationGrid" aria-label="随机模拟矩阵"></div>
+            <div class="sim-controls">
+              <div class="stats">
+                <div><span>逐格校准耗时</span><strong id="attemptTime">0 秒</strong></div>
+                <div><span>累计随机</span><strong id="attemptCount">0</strong></div>
+                <div><span>锁定格子</span><strong id="lockedCount">0 / 36</strong></div>
+                <div><span>单态真实穷举</span><strong id="fullTime">-</strong></div>
+                <div><span>双态真实穷举</span><strong id="simDualTime">-</strong></div>
+              </div>
+              <button id="stepSimulation" type="button">单步随机</button>
+              <button id="runSimulation" class="primary" type="button">运行逐格锁定</button>
+              <button id="randomScan" type="button">随机填充识别区</button>
+              <p class="small-note">逐格锁定只是材料生成/校准演示；真实攻击必须完整提交全部格子，系统只返回成功或失败。</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="tool-panel wide-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Leakage Curve</p>
+              <h2>黑白泄露成本曲线</h2>
+            </div>
+            <div class="metric" id="leakBucketSummary">黑 0 色 / 白 0 色</div>
+          </div>
+          <div class="curve-layout">
+            <div class="chart-wrap">
+              <canvas id="leakChart" width="960" height="420" aria-label="泄露成本曲线"></canvas>
+            </div>
+            <div class="curve-controls">
+              <label class="field">
+                <span>已暴露彩色格 <strong id="leakKnownCellsLabel">0</strong></span>
+                <input id="leakKnownCells" type="range" min="0" max="36" value="0" />
+              </label>
+              <label class="field">
+                <span>每秒试错次数</span>
+                <input id="attemptRate" type="number" min="0.001" step="1" value="1" />
+              </label>
+              <div class="stats">
+                <div><span>完整九色耗时</span><strong id="leakFullTime">-</strong></div>
+                <div><span>黑白泄露后耗时</span><strong id="leakBwTime">-</strong></div>
+                <div><span>双态认证耗时</span><strong id="leakDualTime">-</strong></div>
+                <div><span>黑白候选数量</span><strong id="leakBwOdds">-</strong></div>
+              </div>
+              <p class="small-note" id="leakNote">曲线按随机暴露彩色格的平均情况计算；黑白图只告诉你每格属于深/浅集合，不告诉九色中的具体颜色。</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="tool-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Security</p>
+              <h2>安全边界</h2>
+            </div>
+          </div>
+          <div class="security-notes">
+            <p id="securityEntropyNote">6x6 九色组合空间为 9^36，约 114.1 bit。它可以作为物理令牌、访问控制或密钥分片原型，但不等同于 256 bit 比特币私钥。</p>
+            <p>真正上线时，应只在后端或硬件安全模块中保存指纹，不在前端保存明文矩阵；验证接口只返回整体成功或失败，并配合限速。逐格锁定只适合做生成/校准模拟，不能暴露给攻击者。</p>
+            <p>相机识别还需要定位标记、白平衡、曝光锁定和每批材料的颜色校准。</p>
+          </div>
+        </section>
+      </section>
+
+      <section class="app-demo-panel" aria-label="面积等价与手机解锁演示">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Final Demonstration</p>
+            <h2>黑白面积等价与双态 App 解锁</h2>
+          </div>
+          <div class="metric" id="phoneDemoStatus">等待演示</div>
+        </div>
+
+        <div class="final-demo-layout">
+          <div class="equivalence-panel">
+            <div class="area-card">
+              <div>
+                <p class="eyebrow">Single State</p>
+                <h3 id="singleAreaTitle">一个 6x6 九色矩阵</h3>
+              </div>
+              <div class="area-visuals">
+                <div class="grid area-color-grid" id="singleColorAreaGrid" aria-label="九色面积示意"></div>
+                <div class="bw-equivalent-grid" id="singleBwAreaGrid" aria-label="单态等效黑白矩阵"></div>
+              </div>
+              <div class="comparison-grid">
+                <div><span>信息量</span><strong id="singleAreaBits">114.1 bit</strong></div>
+                <div><span>最少黑白格</span><strong id="singleBwCells">115 格</strong></div>
+                <div><span>实用方阵</span><strong id="singleBwSquare">11x11</strong></div>
+                <div><span>面积比例</span><strong id="singleAreaRatio">3.4x</strong></div>
+              </div>
+            </div>
+
+            <div class="area-card">
+              <div>
+                <p class="eyebrow">Dual State</p>
+                <h3>State A + State B 双态认证</h3>
+              </div>
+              <div class="area-visuals">
+                <div class="dual-color-stack">
+                  <div class="grid area-color-grid" id="dualColorAreaGridA" aria-label="State A 面积示意"></div>
+                  <div class="grid area-color-grid" id="dualColorAreaGridB" aria-label="State B 面积示意"></div>
+                </div>
+                <div class="bw-equivalent-grid large-bw-grid" id="dualBwAreaGrid" aria-label="双态等效黑白矩阵"></div>
+              </div>
+              <div class="comparison-grid">
+                <div><span>信息量</span><strong id="dualAreaBits">228.2 bit</strong></div>
+                <div><span>最少黑白格</span><strong id="dualBwCells">229 格</strong></div>
+                <div><span>实用方阵</span><strong id="dualBwSquare">16x16</strong></div>
+                <div><span>面积比例</span><strong id="dualAreaRatio">7.1x</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="phone-demo">
+            <div class="phone-device">
+              <div class="phone-topbar">
+                <span>UV Gate</span>
+                <strong id="phoneStepLabel">Step 1 / 4</strong>
+              </div>
+              <div class="phone-screen" id="phoneScreen" aria-label="手机双态解锁演示"></div>
+              <div class="phone-dots" id="phoneDots" aria-hidden="true"></div>
+            </div>
+            <div class="phone-controls">
+              <button id="playPhoneDemo" class="primary" type="button">播放双态解锁</button>
+              <button id="nextPhoneStep" type="button">下一步</button>
+              <button id="resetPhoneDemo" type="button">重置演示</button>
+              <p class="small-note">演示流程：扫描 State A，通过后切换到溶剂状态 State B，再次扫描后进入最终页面。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
